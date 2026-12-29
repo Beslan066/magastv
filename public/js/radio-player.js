@@ -20,9 +20,8 @@ document.addEventListener('DOMContentLoaded', function() {
     audio.crossOrigin = 'anonymous';
     audio.volume = 0.7;
 
-    // Уникальный URL для каждого плеера (чтобы избежать конфликтов)
-    const uniqueId = 'page-' + Date.now();
-    audio.src = '/proxy/audio?player=' + uniqueId;
+    // ИСПОЛЬЗУЕМ ПРЯМУЮ ССЫЛКУ ИЗ NGINX (обходим багованный PHP-прокси)
+    audio.src = 'https://magas.tv/ingradio';
 
     // ПРОСТАЯ ЛОГИКА ВОСПРОИЗВЕДЕНИЯ
     function togglePlayback() {
@@ -45,8 +44,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     alert('Разрешите воспроизведение звука в браузере');
                 } else {
                     console.log('Trying to reload stream...');
-                    // Перезагружаем поток
-                    audio.src = '/proxy/audio?player=' + Date.now();
+                    // Перезагружаем поток (тоже по прямой ссылке)
+                    audio.src = 'https://magas.tv/ingradio';
                     setTimeout(() => audio.play(), 500);
                 }
             });

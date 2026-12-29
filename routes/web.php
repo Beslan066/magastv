@@ -38,12 +38,70 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 
-Route::options('/proxy/audio', function() {
-    return response('', 204)
-        ->header('Access-Control-Allow-Origin', '*')
-        ->header('Access-Control-Allow-Methods', 'GET, OPTIONS')
-        ->header('Access-Control-Allow-Headers', '*')
-        ->header('Access-Control-Max-Age', '86400');
+Route::match(['get', 'head', 'options'], '/proxy/audio', function(\Illuminate\Http\Request $request) {
+    // Если это OPTIONS запрос (CORS preflight), отдаем заголовки
+    if ($request->isMethod('options')) {
+        return response('', 204)
+            ->header('Access-Control-Allow-Origin', '*')
+            ->header('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS')
+            ->header('Access-Control-Allow-Headers', '*')
+            ->header('Access-Control-Max-Age', '86400');
+    }
+
+    // Для GET и HEAD запросов делаем запрос к вашему потоку
+    $streamUrl = 'https://magas.tv/ingradio'; 
+    
+    $ch = curl_init($streamUrl);
+    
+    // Если это HEAD запрос, просим только заголовки
+    if ($request->isMethod('head')) {
+        curl_setopt($ch, CURLOPT_NOBODY, true);
+    }
+    
+    // Настройки для корректной работы с потоком
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 30); // Таймаут для получения заголовков
+    
+    // Получаем заголовки и тело (если это GET)
+    $headers = [];
+    curl_setopt($ch, CURLOPT_HEADERFUNCTION, function($curl, $header) use (&$headers) {
+        $len = strlen($header);
+        $header = explode(':', $header, 2);
+        if (count($header) < 2) return $len;
+        $headers[strtolower(trim($header[0]))] = trim($header[1]);
+        return $len;
+    });
+    
+    $body = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $contentType = curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+    curl_close($ch);
+
+    // Формируем ответ
+    $response = response($request->isMethod('head') ? '' : $body, $httpCode);
+    
+    if ($contentType) {
+        $response->header('Content-Type', $contentType);
+    }
+    
+    // Копируем важные заголовки от Icecast сервера
+    if (isset($headers['icy-name'])) {
+        $response->header('icy-name', $headers['icy-name']);
+    }
+    if (isset($headers['icy-genre'])) {
+        $response->header('icy-genre', $headers['icy-genre']);
+    }
+    if (isset($headers['icy-br'])) {
+        $response->header('icy-br', $headers['icy-br']);
+    }
+    
+    // Добавляем CORS заголовки
+    $response->header('Access-Control-Allow-Origin', '*');
+    $response->header('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+    $response->header('Access-Control-Allow-Headers', '*');
+
+    return $response;
 });
 
 // Test
@@ -58,7 +116,7 @@ Route::get('/tv-program', [HomeController::class, 'tvProgram'])->name('tvProgram
 Route::get('/transfers', [HomeController::class, 'transfers'])->name('transfers');
 Route::get('/transfer/{transfer}', [HomeController::class, 'transfer'])->name('transfer');
 Route::post('/videos/{video}/view', function(VideoTransfer $video) {
-    // РџСЂРѕРІРµСЂСЏРµРј РЅР°Р»РёС‡РёРµ РєСѓРєРё, С‡С‚РѕР±С‹ РёР·Р±РµР¶Р°С‚СЊ РЅР°РєСЂСѓС‚РєРё
+    // Проверяем наличие куки, чтобы избежать накрутки
     $cookieName = 'video_view_' . $video->id;
 
     if (!request()->cookie($cookieName)) {
@@ -66,7 +124,7 @@ Route::post('/videos/{video}/view', function(VideoTransfer $video) {
 
         return response()
             ->json(['views' => $video->views])
-            ->cookie($cookieName, true, 1440); // РљСѓРєР° РЅР° 24 С‡Р°СЃР°
+            ->cookie($cookieName, true, 1440); // Кука на 24 часа
     }
 
     return response()->json(['views' => $video->views]);
@@ -99,7 +157,6 @@ Route::get('/privacy-policy', [HomeController::class, 'privacyPolicy'])->name('p
 
 Route::get('dzen.xml', [HomeController::class, 'generateYandexNews'])->name('yandex_news');
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
-
 
 
 

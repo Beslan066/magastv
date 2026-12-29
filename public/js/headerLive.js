@@ -11,9 +11,8 @@ function initHeaderRadio() {
 
     console.log('Header radio initialized');
 
-    // Уникальный URL для хедера
-    const uniqueId = 'header-' + Date.now();
-    radioStream.src = '/proxy/audio?player=' + uniqueId;
+    // ИСПОЛЬЗУЕМ ПРЯМУЮ ССЫЛКУ ИЗ NGINX
+    radioStream.src = 'https://magas.tv/ingradio';
     radioStream.preload = 'none';
     radioStream.crossOrigin = 'anonymous';
     radioStream.volume = 0.7;
@@ -26,7 +25,7 @@ function initHeaderRadio() {
     radioStream.addEventListener('stalled', function() {
         console.log('Header radio stalled, reloading...');
         setTimeout(() => {
-            radioStream.src = '/proxy/audio?player=' + Date.now();
+            radioStream.src = 'https://magas.tv/ingradio';
         }, 1000);
     });
 
@@ -35,8 +34,6 @@ function initHeaderRadio() {
 
 (function () {
     console.log('headerLive initialized');
-
-
 
     //video
     const play = document.querySelector('.video-custom-controls__btn--play');
@@ -298,12 +295,27 @@ function initHeaderRadio() {
                 }
 
                 if (radioStream.paused) {
-                    radioStream.play().then(() => {
-                        updatePlayPauseState(true);
-                    }).catch(error => {
-                        console.error('Radio autoplay failed:', error);
-                        updatePlayPauseState(false);
-                    });
+                    // Ждем, пока поток будет готов к воспроизведению, чтобы избежать AbortError
+                    const playWhenReady = () => {
+                        radioStream.play().then(() => {
+                            updatePlayPauseState(true);
+                        }).catch(error => {
+                            // Если браузер блокирует автоплей, просто игнорируем
+                            console.log('Radio autoplay failed (ожидаемо):', error.name);
+                            updatePlayPauseState(false);
+                        });
+                    };
+
+                    if (radioStream.readyState >= 2) { // 2 = HAVE_CURRENT_DATA
+                        playWhenReady();
+                    } else {
+                        // Если данные еще не загружены, ждем события canplay
+                        radioStream.addEventListener('canplay', playWhenReady, { once: true });
+                        // Если поток завис и не загружается, пробуем запустить через 2 секунды
+                        setTimeout(() => {
+                            if (radioStream.paused) playWhenReady();
+                        }, 2000);
+                    }
                 } else {
                     updatePlayPauseState(true);
                 }

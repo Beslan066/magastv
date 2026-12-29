@@ -377,7 +377,7 @@ class NewsController extends Controller
 
         return '
     <li class="news-item news-item--second ' . ($isVideo ? 'news-item--media' : '') . '" data-category="' . ($tiding->category ?? 'general') . '">
-        <a href="' . route('news.show', $tiding->id) . '">
+        <a href="' . route('home.news.single', $tiding->slug) . '">
             <div class="news-item__media">
                 <img src="' . asset('storage/public/' . $tiding->preview) . '" alt="' . $tiding->title . '">
                 ' . ($isVideo ? '
@@ -390,7 +390,7 @@ class NewsController extends Controller
         </a>
         <div class="news-item__bottom">
             <h6 class="news-item__title">
-                <a href="' . route('news.show', $tiding->id) . '">' . $tiding->title . '</a>
+                <a href="' . route('home.news.single', $tiding->slug) . '">' . $tiding->title . '</a>
             </h6>
             <div class="news-item__descr">
                 <p>' . $tiding->lead . '</p>
