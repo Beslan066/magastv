@@ -423,7 +423,7 @@
                                     <div class="transferItem_media">
                                         @if(isset($transfer->slider_video))
                                             <!-- Видео элемент (скрыт по умолчанию) -->
-                                            <video class="transferItem__video" muted loop preload="metadata">
+                                            <video class="transferItem__video" muted loop preload="none">
                                                 <source src="{{asset('storage/public/' . $transfer->slider_video)}}"
                                                         type="video/mp4">
                                             </video>
